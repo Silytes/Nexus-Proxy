@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
 use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
@@ -14,6 +15,31 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 pub enum InterceptMode {
     ProcessTree,
     EnvLauncher,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum CloseAction {
+    MinimizeToTray,
+    Quit,
+}
+
+impl Default for CloseAction {
+    fn default() -> Self {
+        CloseAction::MinimizeToTray
+    }
+}
+
+fn default_true() -> bool {
+    true
+}
+
+fn default_pac_port() -> u16 {
+    17893
+}
+
+fn default_auth_mode_minutes() -> u16 {
+    3
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -33,10 +59,46 @@ pub struct AppSettings {
     pub http_port: u16,
     pub socks_port: u16,
     pub api_port: u16,
+    #[serde(default = "default_pac_port")]
+    pub pac_port: u16,
     pub intercept_mode: InterceptMode,
     pub selected_node: String,
     pub auto_sleep: bool,
+    #[serde(default = "default_true")]
+    pub auto_start_proxy: bool,
+    #[serde(default)]
+    pub start_minimized: bool,
+    #[serde(default)]
+    pub close_action: CloseAction,
+    #[serde(default)]
+    pub block_udp_443: bool,
+    #[serde(default = "default_true")]
+    pub region_fallback_enabled: bool,
+    #[serde(default = "default_auth_mode_minutes")]
+    pub auth_mode_minutes: u16,
     pub apps: Vec<ManagedApp>,
+}
+
+pub fn validate_settings(settings: &AppSettings) -> Result<(), String> {
+    let ports = [
+        ("HTTP", settings.http_port),
+        ("SOCKS5", settings.socks_port),
+        ("API", settings.api_port),
+        ("PAC", settings.pac_port),
+    ];
+    let mut seen = HashSet::new();
+    for (label, port) in ports {
+        if port < 1024 {
+            return Err(format!("{} 端口必须在 1024–65535 之间", label));
+        }
+        if !seen.insert(port) {
+            return Err(format!("端口 {} 存在冲突，四个端口必须互不相同", port));
+        }
+    }
+    if settings.auth_mode_minutes == 0 || settings.auth_mode_minutes > 30 {
+        return Err("登录授权时长必须在 1–30 分钟之间".to_string());
+    }
+    Ok(())
 }
 
 /// Multi-source Windows executable locator:
@@ -190,9 +252,16 @@ impl Default for AppSettings {
             http_port: 17890,
             socks_port: 17891,
             api_port: 17892,
+            pac_port: default_pac_port(),
             intercept_mode: InterceptMode::ProcessTree,
             selected_node: "AI-AUTO".to_string(),
             auto_sleep: false,
+            auto_start_proxy: true,
+            start_minimized: false,
+            close_action: CloseAction::MinimizeToTray,
+            block_udp_443: false,
+            region_fallback_enabled: true,
+            auth_mode_minutes: default_auth_mode_minutes(),
             apps: vec![
                 ManagedApp {
                     id: "antigravity-desktop".to_string(),
@@ -201,6 +270,7 @@ impl Default for AppSettings {
                         "Antigravity.exe".to_string(),
                         "agy.exe".to_string(),
                         "language_server_windows_x64.exe".to_string(),
+                        "language_server.exe".to_string(),
                     ],
                     exe_path: detect_antigravity_desktop(),
                     is_msix: false,
@@ -245,7 +315,19 @@ pub fn refresh_detected_paths(settings: &mut AppSettings) {
             app.id = "antigravity-desktop".to_string();
             app.name = "Antigravity".to_string();
         }
-        if !app.is_msix && (app.exe_path.trim().is_empty() || !PathBuf::from(&app.exe_path).exists()) {
+        if app.id == "antigravity-desktop"
+            && !app
+                .process_names
+                .iter()
+                .any(|p| p.eq_ignore_ascii_case("language_server.exe"))
+        {
+            // Antigravity 的 sidecar 进程实际叫 language_server.exe，老配置里写的
+            // language_server_windows_x64.exe 匹配不到，会绕过代理直连。
+            app.process_names.push("language_server.exe".to_string());
+        }
+        if !app.is_msix
+            && (app.exe_path.trim().is_empty() || !PathBuf::from(&app.exe_path).exists())
+        {
             if app.id == "antigravity-desktop" {
                 app.exe_path = detect_antigravity_desktop();
             } else if app.id == "claude-desktop" {

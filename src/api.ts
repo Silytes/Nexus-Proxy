@@ -18,6 +18,7 @@ export const api = {
   getStatus: () => invoke<RuntimeStatus>("get_status"),
   startProxy: () => invoke<RuntimeStatus>("start_proxy"),
   stopProxy: () => invoke<RuntimeStatus>("stop_proxy"),
+  toggleAuthMode: () => invoke<RuntimeStatus>("toggle_auth_mode"),
   resetConnections: () => invoke<string>("reset_connections"),
   requestAdminRelaunch: () => invoke<string>("request_admin_relaunch"),
   applyUwpLoopback: () => invoke<string>("apply_uwp_loopback"),

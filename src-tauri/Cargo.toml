@@ -1,6 +1,6 @@
 [package]
 name = "nexus-proxy"
-version = "0.2.2"
+version = "0.2.8"
 description = "AI Application Process-Tree Proxy Manager for Windows"
 authors = ["Nexus Proxy Contributors"]
 edition = "2021"
@@ -21,3 +21,6 @@ reqwest = { version = "0.12", default-features = false, features = ["json", "rus
 dirs = "5"
 chrono = "0.4"
 url = "2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.48", features = ["Win32_Foundation", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Threading"] }
