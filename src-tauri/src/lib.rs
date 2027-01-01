@@ -1322,13 +1322,10 @@ pub fn run() {
                     .log("INFO", "检测到异常残留的系统代理备份，已自动还原");
             }
 
-            if start_minimized {
-                if let Some(window) = app.get_webview_window("main") {
-                    let _ = window.hide();
-                }
-            }
-
             let handle = app.handle().clone();
+            if !start_minimized {
+                show_main_window(&handle);
+            }
             let tray_menu = build_tray_menu(&handle)?;
             let mut tray_builder = TrayIconBuilder::new()
                 .menu(&tray_menu)

@@ -1,6 +1,6 @@
 [package]
 name = "nexus-proxy"
-version = "0.2.8"
+version = "0.2.9"
 description = "AI Application Process-Tree Proxy Manager for Windows"
 authors = ["Nexus Proxy Contributors"]
 edition = "2021"
